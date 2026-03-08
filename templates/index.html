@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Lab Record Generator | LabRecordAI</title>
+
+  <!-- Tailwind WITHOUT the forms plugin (forms plugin was overriding input colors) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+
+  <style>
+    /* ─── FULL RESET ──────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background-color: #0a0e17 !important;
+      color: #e2e8f0 !important;
+      font-family: 'Inter', sans-serif !important;
+      min-height: 100vh;
+    }
+
+    /* ─── FORCE ALL INPUTS DARK — cannot be overridden ─── */
+    input[type="text"],
+    input[type="date"],
+    input[type="number"],
+    select,
+    textarea {
+      -webkit-appearance: none !important;
+      -moz-appearance: none !important;
+      appearance: none !important;
+      display: block !important;
+      width: 100% !important;
+      background-color: #0d1829 !important;
+      color: #e2e8f0 !important;
+      border: 1.5px solid #1e3a5f !important;
+      border-radius: 8px !important;
+      padding: 10px 13px !important;
+      font-size: 13px !important;
+      font-family: 'Inter', sans-serif !important;
+      outline: none !important;
+      box-shadow: none !important;
+      transition: border-color 0.2s, box-shadow 0.2s !important;
+    }
+    input[type="text"]:focus,
+    input[type="date"]:focus,
+    select:focus,
+    textarea:focus {
+      border-color: #256af4 !important;
+      box-shadow: 0 0 0 3px rgba(37,106,244,0.2) !important;
+      background-color: #0a1220 !important;
+    }
+    input::placeholder, textarea::placeholder {
+      color: #2d4a6b !important;
+      opacity: 1 !important;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.5) !important;
+      cursor: pointer !important;
+    }
+    select option {
+      background-color: #0d1829 !important;
+      color: #e2e8f0 !important;
+    }
+
+    /* ─── LAYOUT ──────────────────────────────────────── */
+    body { display: flex; }
+
+    .sidebar {
+      width: 264px;
+      min-width: 264px;
+      background: rgba(8,12,22,0.98);
+      border-right: 1px solid #131d35;
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      height: 100vh;
+      top: 0; left: 0;
+      z-index: 50;
+      overflow-y: auto;
+    }
+
+    .main {
+      flex: 1;
+      margin-left: 264px;
+      padding: 32px 36px;
+      min-height: 100vh;
+      background-color: #0a0e17;
+      background-image:
+        radial-gradient(circle at 0% 0%, rgba(37,106,244,0.12) 0%, transparent 40%),
+        radial-gradient(circle at 100% 100%, rgba(192,132,252,0.08) 0%, transparent 40%);
+    }
+
+    /* ─── CARDS ───────────────────────────────────────── */
+    .card {
+      background: rgba(255,255,255,0.025);
+      border: 1px solid #131d35;
+      border-radius: 16px;
+    }
+
+    /* ─── NAV ITEMS ───────────────────────────────────── */
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 11px 16px;
+      border-radius: 12px;
+      color: #4a5568;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+      background: none;
+      width: 100%;
+      text-align: left;
+      font-family: 'Inter', sans-serif;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.04); color: #94a3b8; }
+    .nav-item.active {
+      background: rgba(37,106,244,0.18);
+      color: #256af4;
+      border-right: 3px solid #256af4;
+      border-radius: 12px 0 0 12px;
+    }
+
+    /* ─── GRADIENT TITLE ──────────────────────────────── */
+    .grad {
+      background: linear-gradient(90deg, #256af4, #60a5fa, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* ─── STEP CIRCLES ────────────────────────────────── */
+    .step { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .step-c {
+      width: 42px; height: 42px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.3s;
+    }
+    .step-c.active { background: #256af4; color: #fff; box-shadow: 0 0 20px rgba(37,106,244,0.45); }
+    .step-c.done   { background: #16a34a; color: #fff; box-shadow: 0 0 14px rgba(22,163,74,0.4); }
+    .step-c.idle   { background: #131d35; color: #3d5a80; }
+    .step-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+    .step-lbl.active { color: #256af4; }
+    .step-lbl.idle   { color: #3d5a80; }
+    .step-line { flex: 1; height: 2px; margin: 0 10px; transition: background 0.3s; }
+    .step-line.done { background: #256af4; }
+    .step-line.idle { background: #131d35; }
+
+    /* ─── SECTION OPTIONS ─────────────────────────────── */
+    .sec-opt {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1.5px solid #131d35;
+      background: rgba(10,14,23,0.6);
+      cursor: pointer;
+      transition: all 0.2s;
+      user-select: none;
+    }
+    .sec-opt:hover { border-color: rgba(37,106,244,0.35); }
+    .sec-opt.on { border-color: rgba(37,106,244,0.55); background: rgba(37,106,244,0.08); }
+    .sec-opt input[type="checkbox"] {
+      width: 18px !important;
+      height: 18px !important;
+      min-width: 18px !important;
+      padding: 0 !important;
+      border-radius: 4px !important;
+      cursor: pointer;
+      accent-color: #256af4;
+      flex-shrink: 0;
+    }
+
+    /* ─── BUTTONS ─────────────────────────────────────── */
+    .btn-blue {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 13px 22px;
+      background: #256af4; color: #fff;
+      border: none; border-radius: 14px;
+      font-size: 15px; font-weight: 700;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 18px rgba(37,106,244,0.35);
+    }
+    .btn-blue:hover { background: #1d5bd4; transform: translateY(-1px); }
+    .btn-blue:active { transform: translateY(0); }
+    .btn-blue:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn-outline {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 13px 18px;
+      background: rgba(255,255,255,0.04); color: #e2e8f0;
+      border: 1px solid #1e3a5f; border-radius: 14px;
+      font-size: 15px; font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-outline:hover { background: rgba(255,255,255,0.08); transform: translateY(-1px); }
+    .btn-outline:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn-sm {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 16px;
+      background: #131d35; color: #e2e8f0;
+      border: 1px solid #1e3a5f; border-radius: 10px;
+      font-size: 13px; font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer; transition: background 0.2s;
+    }
+    .btn-sm:hover { background: #1a2744; }
+
+    .btn-dl {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 22px;
+      background: #256af4; color: #fff;
+      border: none; border-radius: 12px;
+      font-size: 14px; font-weight: 700;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer; transition: all 0.2s;
+      box-shadow: 0 4px 14px rgba(37,106,244,0.3);
+    }
+    .btn-dl:hover { background: #1d5bd4; transform: scale(1.03); }
+    .btn-dl:active { transform: scale(0.98); }
+
+    /* ─── CHIPS ───────────────────────────────────────── */
+    .chip {
+      padding: 4px 12px; border-radius: 20px;
+      border: 1px solid #1e3a5f; background: transparent;
+      color: #3b82f6; font-size: 11px;
+      font-family: 'Inter', sans-serif; cursor: pointer;
+      transition: all 0.18s;
+    }
+    .chip:hover { border-color: #256af4; background: rgba(37,106,244,0.1); }
+    .chip-empty {
+      padding: 6px 14px; border-radius: 20px;
+      border: 1px solid #131d35; background: transparent;
+      color: #3d5a80; font-size: 12px;
+      font-family: 'Inter', sans-serif; cursor: pointer;
+      transition: all 0.18s;
+    }
+    .chip-empty:hover { border-color: #256af4; color: #60a5fa; }
+
+    /* ─── TABS ────────────────────────────────────────── */
+    .tab {
+      padding: 12px 18px; font-size: 13px; font-weight: 500;
+      font-family: 'Inter', sans-serif;
+      background: none; border: none;
+      border-bottom: 2px solid transparent;
+      color: #4a5568; cursor: pointer; transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .tab:hover { color: #94a3b8; }
+    .tab.on { color: #256af4; border-bottom-color: #256af4; font-weight: 700; }
+
+    /* ─── CONTENT PANES ───────────────────────────────── */
+    .pane { display: none; max-width: 700px; margin: 0 auto; }
+    .pane.show { display: block; }
+
+    /* ─── CODE BLOCK ──────────────────────────────────── */
+    pre.code {
+      font-family: 'Courier New', monospace !important;
+      font-size: 12px !important;
+      line-height: 1.75 !important;
+      color: #93c5fd !important;
+      background: rgba(0,0,0,0.55) !important;
+      border: 1px solid #131d35 !important;
+      border-radius: 12px !important;
+      padding: 20px 22px !important;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* ─── PROGRESS BAR ────────────────────────────────── */
+    .prog-track { height: 4px; background: #131d35; border-radius: 4px; overflow: hidden; }
+    .prog-fill {
+      height: 100%; border-radius: 4px;
+      background: linear-gradient(90deg, #256af4, #7c3aed, #256af4);
+      background-size: 200% 100%;
+      transition: width 0.3s ease;
+      animation: pgAnim 1.2s linear infinite;
+    }
+    @keyframes pgAnim { 0%{background-position:0%} 100%{background-position:200%} }
+
+    /* ─── TOASTS ──────────────────────────────────────── */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      padding: 14px 20px; border-radius: 14px;
+      font-size: 14px; font-weight: 500;
+      display: flex; align-items: center; gap: 10px;
+      z-index: 9999; max-width: 360px;
+      animation: tUp 0.3s ease;
+    }
+    .t-ok  { background:#052e16; border:1px solid #16a34a; color:#86efac; }
+    .t-err { background:#2d0a0a; border:1px solid #dc2626; color:#fca5a5; }
+    @keyframes tUp { from{transform:translateY(16px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+    /* ─── MISC ────────────────────────────────────────── */
+    @keyframes spin { to{transform:rotate(360deg)} }
+    .spin { display:inline-block; animation:spin 0.8s linear infinite; }
+
+    ::-webkit-scrollbar { width:6px; height:6px; }
+    ::-webkit-scrollbar-track { background:#0a0e17; }
+    ::-webkit-scrollbar-thumb { background:#1e3a5f; border-radius:3px; }
+
+    .lbl {
+      display: block;
+      font-size: 11px; font-weight: 700;
+      color: #3d5a80; text-transform: uppercase;
+      letter-spacing: 0.08em; margin-bottom: 6px;
+    }
+
+    .icon-col { color: #256af4; }
+    .icon-muted { color: #3d5a80; }
+
+    .error-grid {
+      display: grid; grid-template-columns: 1fr 2fr 2fr;
+      gap: 12px; padding: 14px;
+      background: rgba(239,68,68,0.05);
+      border: 1px solid rgba(239,68,68,0.12);
+      border-radius: 10px; margin-bottom: 10px; font-size: 13px;
+    }
+    .err-type { color: #f87171; font-weight: 700; font-family: 'Courier New', monospace; }
+    .err-fix  { color: #4ade80; }
+    .err-head { font-size: 10px; color: #3d5a80; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+
+    .viva-card {
+      padding: 16px 18px;
+      background: rgba(10,14,23,0.7);
+      border: 1px solid #131d35; border-radius: 12px; margin-bottom: 12px;
+    }
+    .viva-q { font-weight: 700; color: #e2e8f0; margin-bottom: 8px; font-size: 14px; }
+    .viva-a { color: #64748b; font-size: 13px; padding-left: 12px; border-left: 2px solid rgba(37,106,244,0.35); line-height: 1.6; }
+
+    .feat-card {
+      background: rgba(255,255,255,0.025);
+      border: 1px solid #131d35; border-radius: 16px;
+      padding: 18px 20px; display: flex; align-items: center; gap: 14px;
+      transition: border-color 0.2s;
+    }
+    .feat-card:hover { border-color: rgba(37,106,244,0.25); }
+    .feat-icon {
+      width: 44px; height: 44px; border-radius: 11px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- ══════════════ SIDEBAR ══════════════════════════════ -->
+<aside class="sidebar">
+  <div style="padding:28px 22px 14px;">
+    <div style="display:flex;align-items:center;gap:11px;">
+      <div style="width:40px;height:40px;background:#256af4;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <span class="material-symbols-outlined" style="color:white;font-size:22px;">science</span>
+      </div>
+      <div>
+        <div style="font-size:17px;font-weight:800;color:#e2e8f0;letter-spacing:-0.02em;">LabRecordAI</div>
+        <div style="font-size:11px;color:#3d5a80;">Next-Gen Lab Assistant</div>
+      </div>
+    </div>
+  </div>
+
+  <nav style="padding:8px 10px;flex:1;">
+    <button class="nav-item"><span class="material-symbols-outlined icon-muted" style="font-size:20px;">dashboard</span>Dashboard</button>
+    <button class="nav-item active"><span class="material-symbols-outlined" style="font-size:20px;">auto_awesome</span>Generate</button>
+    <button class="nav-item"><span class="material-symbols-outlined icon-muted" style="font-size:20px;">upload_file</span>Upload Format</button>
+    <button class="nav-item"><span class="material-symbols-outlined icon-muted" style="font-size:20px;">folder_open</span>My Records</button>
+    <button class="nav-item"><span class="material-symbols-outlined icon-muted" style="font-size:20px;">description</span>Templates</button>
+    <div style="padding:20px 4px 6px;font-size:10px;font-weight:700;color:#1e3a5f;text-transform:uppercase;letter-spacing:0.1em;">System</div>
+    <button class="nav-item"><span class="material-symbols-outlined icon-muted" style="font-size:20px;">settings</span>Settings</button>
+  </nav>
+
+  <div style="padding:14px;">
+    <div class="card" style="padding:13px 15px;display:flex;align-items:center;gap:11px;">
+      <div style="width:36px;height:36px;border-radius:50%;background:rgba(37,106,244,0.12);border:1px solid rgba(37,106,244,0.25);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <span class="material-symbols-outlined" style="color:#256af4;font-size:20px;">person</span>
+      </div>
+      <div>
+        <div style="font-size:13px;font-weight:600;color:#e2e8f0;">Student User</div>
+        <div style="font-size:11px;color:#3d5a80;">Free Plan · Local</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ══════════════ MAIN ══════════════════════════════════ -->
+<main class="main">
+
+  <!-- Top bar -->
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:32px;flex-wrap:wrap;gap:14px;">
+    <div>
+      <h1 class="grad" style="font-size:28px;font-weight:900;line-height:1.2;">AI Lab Record Generator</h1>
+      <p style="color:#3d5a80;margin-top:5px;font-size:14px;">Transform your experiments into high-quality documentation.</p>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="background:rgba(19,29,53,0.8);border:1px solid #1e3a5f;border-radius:20px;padding:7px 16px;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:#e2e8f0;">
+        <span class="material-symbols-outlined" style="color:#256af4;font-size:16px;">bolt</span>
+        100% Free · Local
+      </div>
+      <div style="width:40px;height:40px;border-radius:50%;background:rgba(19,29,53,0.8);border:1px solid #1e3a5f;display:flex;align-items:center;justify-content:center;">
+        <span class="material-symbols-outlined" style="color:#64748b;font-size:20px;">notifications</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step bar -->
+  <div style="display:flex;align-items:center;margin-bottom:32px;padding:0 16px;">
+    <div class="step">
+      <div class="step-c active" id="sc1"><span class="material-symbols-outlined" style="font-size:20px;">edit_note</span></div>
+      <span class="step-lbl active" id="sl1">Header</span>
+    </div>
+    <div class="step-line done" id="ln12"></div>
+    <div class="step" id="sg2" style="opacity:0.45;">
+      <div class="step-c idle" id="sc2"><span class="material-symbols-outlined" style="font-size:20px;">settings_suggest</span></div>
+      <span class="step-lbl idle" id="sl2">Options</span>
+    </div>
+    <div class="step-line idle" id="ln23"></div>
+    <div class="step" id="sg3" style="opacity:0.45;">
+      <div class="step-c idle" id="sc3"><span class="material-symbols-outlined" style="font-size:20px;">visibility</span></div>
+      <span class="step-lbl idle" id="sl3">Preview</span>
+    </div>
+    <div class="step-line idle" id="ln34"></div>
+    <div class="step" id="sg4" style="opacity:0.45;">
+      <div class="step-c idle" id="sc4"><span class="material-symbols-outlined" style="font-size:20px;">download</span></div>
+      <span class="step-lbl idle" id="sl4">Export</span>
+    </div>
+  </div>
+
+  <!-- Two-column grid -->
+  <div style="display:grid;grid-template-columns:340px 1fr;gap:22px;align-items:start;">
+
+    <!-- ══ LEFT ══ -->
+    <div style="display:flex;flex-direction:column;gap:18px;">
+
+      <!-- Header Details -->
+      <div class="card" style="padding:22px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:18px;">
+          <span class="material-symbols-outlined icon-col" style="font-size:22px;">info</span>
+          <span style="font-size:16px;font-weight:700;color:#e2e8f0;">Header Details</span>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:13px;">
+          <div>
+            <label class="lbl">School / Institution <span style="color:#ef4444;">*</span></label>
+            <input type="text" id="school" placeholder="e.g. Vellore Institute of Technology"/>
+          </div>
+          <div>
+            <label class="lbl">Campus</label>
+            <input type="text" id="campus" placeholder="e.g. Chennai Campus"/>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;">
+            <div>
+              <label class="lbl">Subject</label>
+              <input type="text" id="subject_name" placeholder="Data Structures"/>
+            </div>
+            <div>
+              <label class="lbl">Code</label>
+              <input type="text" id="subject_code" placeholder="CSE2001"/>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;">
+            <div>
+              <label class="lbl">Program</label>
+              <input type="text" id="program" placeholder="B.Tech CSE"/>
+            </div>
+            <div>
+              <label class="lbl">Semester</label>
+              <select id="semester">
+                <option value="">— Select —</option>
+                <option>Semester I</option><option>Semester II</option>
+                <option>Semester III</option><option>Semester IV</option>
+                <option>Semester V</option><option>Semester VI</option>
+                <option>Semester VII</option><option>Semester VIII</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="lbl">Branch</label>
+            <input type="text" id="branch" placeholder="Computer Science Engineering"/>
+          </div>
+          <div>
+            <label class="lbl">Specialization</label>
+            <input type="text" id="specialization" placeholder="Artificial Intelligence & ML"/>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;">
+            <div>
+              <label class="lbl">Academic Year</label>
+              <input type="text" id="academic_year" placeholder="2024–2025"/>
+            </div>
+            <div>
+              <label class="lbl">Date</label>
+              <input type="date" id="date" value="{{ today }}"/>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:9px;">
+            <div>
+              <label class="lbl">Experiment Name</label>
+              <input type="text" id="experiment_name" placeholder="Binary Search"/>
+            </div>
+            <div>
+              <label class="lbl">Exp. No.</label>
+              <input type="text" id="experiment_no" placeholder="01"/>
+            </div>
+          </div>
+          <div>
+            <label class="lbl">
+              Experiment Topic <span style="color:#ef4444;">*</span>
+              <span style="margin-left:5px;padding:2px 7px;background:rgba(37,106,244,0.14);color:#60a5fa;border-radius:4px;font-size:9px;text-transform:none;letter-spacing:0;font-weight:500;">AI uses this</span>
+            </label>
+            <input type="text" id="experiment_topic" placeholder="e.g. binary search  |  linked list  |  stack"/>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;">
+              {% for t in ["bubble sort","binary search","linked list","stack","queue","binary tree","graph BFS","hash table"] %}
+              <button class="chip" onclick="setTopic('{{ t }}')">{{ t }}</button>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Generation Options -->
+      <div class="card" style="padding:22px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+          <span class="material-symbols-outlined icon-col" style="font-size:22px;">tune</span>
+          <span style="font-size:16px;font-weight:700;color:#e2e8f0;">Generation Options</span>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;" id="secOpts">
+          <label class="sec-opt on" onclick="togSec(this)">
+            <input type="checkbox" value="algorithm" checked onclick="event.stopPropagation()"/>
+            <span class="material-symbols-outlined icon-col" style="font-size:20px;">format_list_numbered</span>
+            <span style="flex:1;font-size:13px;font-weight:500;color:#e2e8f0;">Algorithm / Pseudo Code</span>
+          </label>
+          <label class="sec-opt on" onclick="togSec(this)">
+            <input type="checkbox" value="flowchart" checked onclick="event.stopPropagation()"/>
+            <span class="material-symbols-outlined icon-col" style="font-size:20px;">account_tree</span>
+            <span style="flex:1;font-size:13px;font-weight:500;color:#e2e8f0;">Flowchart</span>
+          </label>
+          <label class="sec-opt on" onclick="togSec(this)">
+            <input type="checkbox" value="diagram" checked onclick="event.stopPropagation()"/>
+            <span class="material-symbols-outlined icon-col" style="font-size:20px;">schema</span>
+            <span style="flex:1;font-size:13px;font-weight:500;color:#e2e8f0;">System Diagram</span>
+          </label>
+          <label class="sec-opt on" onclick="togSec(this)">
+            <input type="checkbox" value="code" checked onclick="event.stopPropagation()"/>
+            <span class="material-symbols-outlined icon-col" style="font-size:20px;">terminal</span>
+            <span style="flex:1;font-size:13px;font-weight:500;color:#e2e8f0;">Python Code</span>
+          </label>
+          <label class="sec-opt on" onclick="togSec(this)">
+            <input type="checkbox" value="errors" checked onclick="event.stopPropagation()"/>
+            <span class="material-symbols-outlined icon-col" style="font-size:20px;">bug_report</span>
+            <span style="flex:1;font-size:13px;font-weight:500;color:#e2e8f0;">Compilation Errors</span>
+          </label>
+          <label class="sec-opt on" onclick="togSec(this)">
+            <input type="checkbox" value="output" checked onclick="event.stopPropagation()"/>
+            <span class="material-symbols-outlined icon-col" style="font-size:20px;">play_arrow</span>
+            <span style="flex:1;font-size:13px;font-weight:500;color:#e2e8f0;">Program Output</span>
+          </label>
+          <label class="sec-opt" onclick="togSec(this)">
+            <input type="checkbox" value="viva" onclick="event.stopPropagation()"/>
+            <span class="material-symbols-outlined icon-muted" style="font-size:20px;" id="vivaIcon">quiz</span>
+            <span style="flex:1;font-size:13px;font-weight:500;color:#e2e8f0;">Viva Questions</span>
+          </label>
+        </div>
+
+        <div style="margin-top:14px;">
+          <label class="lbl">Template Format</label>
+          <select id="tpl_fmt">
+            <option>Standard Academic (IEEE)</option>
+            <option>Corporate Report Style</option>
+            <option>Minimalist Laboratory</option>
+            <option>Quick Note Format</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Buttons -->
+      <div style="display:flex;gap:10px;">
+        <button class="btn-blue" id="btnGen" onclick="generate()" style="flex:1;">
+          <span class="material-symbols-outlined" style="font-size:20px;">rocket_launch</span>
+          Generate
+        </button>
+        <button class="btn-outline" id="btnPrev" onclick="preview()" title="Preview">
+          <span class="material-symbols-outlined" style="font-size:20px;">visibility</span>
+        </button>
+      </div>
+
+      <!-- Progress -->
+      <div id="pgWrap" style="display:none;">
+        <div class="card" style="padding:14px 18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-size:12px;color:#3d5a80;" id="pgLbl">Initializing…</span>
+            <span style="font-size:11px;font-family:'Courier New';color:#256af4;" id="pgPct">0%</span>
+          </div>
+          <div class="prog-track"><div class="prog-fill" id="pgBar" style="width:0%;"></div></div>
+        </div>
+      </div>
+
+    </div><!-- /left -->
+
+    <!-- ══ RIGHT ══ -->
+    <div>
+      <div class="card" style="overflow:hidden;display:flex;flex-direction:column;min-height:620px;">
+
+        <!-- Tabs -->
+        <div style="display:flex;border-bottom:1px solid #131d35;background:rgba(8,12,22,0.6);padding:0 6px;overflow-x:auto;flex-shrink:0;">
+          <button class="tab on"  data-t="algorithm" onclick="switchTab('algorithm')">Algorithm</button>
+          <button class="tab"     data-t="flowchart" onclick="switchTab('flowchart')">Flowchart</button>
+          <button class="tab"     data-t="code"      onclick="switchTab('code')">Python Code</button>
+          <button class="tab"     data-t="output"    onclick="switchTab('output')">Output</button>
+          <button class="tab"     data-t="errors"    onclick="switchTab('errors')">Errors</button>
+          <button class="tab"     data-t="viva"      onclick="switchTab('viva')">Viva</button>
+        </div>
+
+        <!-- Panes -->
+        <div style="flex:1;padding:28px 30px;overflow-y:auto;background:rgba(8,12,22,0.2);">
+
+          <!-- Empty state -->
+          <div id="emptyState" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:420px;text-align:center;">
+            <div style="width:68px;height:68px;border-radius:16px;background:rgba(37,106,244,0.1);border:1px solid rgba(37,106,244,0.2);display:flex;align-items:center;justify-content:center;margin-bottom:18px;">
+              <span class="material-symbols-outlined" style="color:#256af4;font-size:34px;">auto_awesome</span>
+            </div>
+            <h3 style="font-size:20px;font-weight:700;color:#e2e8f0;margin-bottom:7px;">Ready to Generate</h3>
+            <p style="color:#3d5a80;font-size:13px;max-width:280px;line-height:1.65;">
+              Fill in the experiment topic on the left, then click
+              <strong style="color:#256af4;">Generate</strong> or
+              <strong style="color:#256af4;">Preview</strong>.
+            </p>
+            <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:22px;">
+              {% for t in ["binary search","linked list","stack","bubble sort","graph BFS","hash table","queue","binary tree"] %}
+              <button class="chip-empty" onclick="quickDemo('{{ t }}')">{{ t }}</button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Algorithm pane -->
+          <div id="pane-algorithm" class="pane">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;">
+              <div>
+                <h3 id="algoTitle" style="font-size:22px;font-weight:800;color:#e2e8f0;margin-bottom:5px;"></h3>
+                <p id="algoAim" style="color:#4a5568;font-size:13px;line-height:1.55;"></p>
+              </div>
+              <button onclick="copyEl('algoBody')" style="padding:8px;border-radius:8px;background:#131d35;border:1px solid #1e3a5f;color:#64748b;cursor:pointer;display:flex;" title="Copy">
+                <span class="material-symbols-outlined" style="font-size:18px;">content_copy</span>
+              </button>
+            </div>
+            <div id="algoBody" style="padding:18px 22px;background:rgba(0,0,0,0.4);border:1px solid #131d35;border-radius:12px;margin-bottom:14px;font-family:'Courier New',monospace;font-size:13px;line-height:1.8;"></div>
+            <div id="algoComp" style="padding:13px 17px;background:rgba(10,14,23,0.8);border:1px solid #131d35;border-radius:10px;font-family:'Courier New',monospace;font-size:12px;color:#64748b;line-height:1.9;"></div>
+          </div>
+
+          <!-- Flowchart pane -->
+          <div id="pane-flowchart" class="pane">
+            <h3 style="font-size:22px;font-weight:800;color:#e2e8f0;margin-bottom:5px;">Flowchart</h3>
+            <p style="color:#4a5568;font-size:13px;margin-bottom:20px;">Auto-generated using Graphviz — embedded in the .docx file</p>
+            <div style="border:1px solid #131d35;border-radius:14px;background:rgba(0,0,0,0.3);padding:40px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:180px;gap:12px;">
+              <span class="material-symbols-outlined" style="font-size:48px;color:#256af4;">account_tree</span>
+              <p style="font-weight:600;color:#e2e8f0;">Flowchart Generated in Document</p>
+              <p style="font-size:12px;color:#3d5a80;text-align:center;max-width:300px;">The Graphviz flowchart is rendered as a PNG and embedded directly into the Word (.docx) file when you click Generate.</p>
+            </div>
+          </div>
+
+          <!-- Code pane -->
+          <div id="pane-code" class="pane">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+              <div>
+                <h3 style="font-size:22px;font-weight:800;color:#e2e8f0;margin-bottom:4px;">Python Program</h3>
+                <p style="color:#4a5568;font-size:13px;">Fully documented, production-quality code</p>
+              </div>
+              <button onclick="copyEl('codeBody')" style="padding:8px;border-radius:8px;background:#131d35;border:1px solid #1e3a5f;color:#64748b;cursor:pointer;display:flex;" title="Copy">
+                <span class="material-symbols-outlined" style="font-size:18px;">content_copy</span>
+              </button>
+            </div>
+            <pre id="codeBody" class="code"></pre>
+          </div>
+
+          <!-- Output pane -->
+          <div id="pane-output" class="pane">
+            <h3 style="font-size:22px;font-weight:800;color:#e2e8f0;margin-bottom:5px;">Program Output</h3>
+            <p style="color:#4a5568;font-size:13px;margin-bottom:16px;">Expected terminal output</p>
+            <pre id="outputBody" class="code" style="color:#4ade80 !important;"></pre>
+          </div>
+
+          <!-- Errors pane -->
+          <div id="pane-errors" class="pane">
+            <h3 style="font-size:22px;font-weight:800;color:#e2e8f0;margin-bottom:5px;">Compilation Error Detection</h3>
+            <p style="color:#4a5568;font-size:13px;margin-bottom:16px;">Common errors, causes &amp; fixes</p>
+            <div id="errorsBody"></div>
+          </div>
+
+          <!-- Viva pane -->
+          <div id="pane-viva" class="pane">
+            <h3 style="font-size:22px;font-weight:800;color:#e2e8f0;margin-bottom:5px;">Viva Questions</h3>
+            <p style="color:#4a5568;font-size:13px;margin-bottom:16px;">Predicted exam-ready Q&amp;A pairs</p>
+            <div id="vivaBody"></div>
+          </div>
+
+        </div><!-- /panes -->
+
+        <!-- Export bar -->
+        <div style="padding:14px 22px;border-top:1px solid #131d35;background:rgba(8,12,22,0.5);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;flex-shrink:0;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span style="font-size:13px;color:#3d5a80;">Export as:</span>
+            <button class="btn-sm" onclick="generate()">
+              <span class="material-symbols-outlined" style="color:#60a5fa;font-size:18px;">description</span>
+              Word (.docx)
+            </button>
+            <button class="btn-sm" disabled style="opacity:0.35;cursor:not-allowed;" title="Coming soon">
+              <span class="material-symbols-outlined" style="color:#f87171;font-size:18px;">picture_as_pdf</span>
+              PDF (.pdf)
+            </button>
+          </div>
+          <button class="btn-dl" onclick="generate()">
+            <span class="material-symbols-outlined" style="font-size:20px;">download</span>
+            Download Lab Record
+          </button>
+        </div>
+
+      </div>
+    </div><!-- /right -->
+
+  </div><!-- /grid -->
+
+  <!-- Feature cards -->
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:30px;">
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);">
+        <span class="material-symbols-outlined" style="color:#4ade80;font-size:22px;">security</span>
+      </div>
+      <div>
+        <div style="font-weight:700;color:#e2e8f0;font-size:14px;">Plagiarism Free</div>
+        <div style="font-size:12px;color:#3d5a80;margin-top:2px;">Unique content every time.</div>
+      </div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.2);">
+        <span class="material-symbols-outlined" style="color:#c084fc;font-size:22px;">code_blocks</span>
+      </div>
+      <div>
+        <div style="font-weight:700;color:#e2e8f0;font-size:14px;">Clean Code</div>
+        <div style="font-size:12px;color:#3d5a80;margin-top:2px;">Standardized Python formatting.</div>
+      </div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(251,146,60,0.1);border:1px solid rgba(251,146,60,0.2);">
+        <span class="material-symbols-outlined" style="color:#fb923c;font-size:22px;">instant_mix</span>
+      </div>
+      <div>
+        <div style="font-weight:700;color:#e2e8f0;font-size:14px;">Smart Viva</div>
+        <div style="font-size:12px;color:#3d5a80;margin-top:2px;">Predicted exam questions.</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- Toasts -->
+<div id="tOk"  class="toast t-ok"  style="display:none;"><span class="material-symbols-outlined" style="font-size:20px;">check_circle</span><span id="tOkMsg">Done!</span></div>
+<div id="tErr" class="toast t-err" style="display:none;"><span class="material-symbols-outlined" style="font-size:20px;">error</span><span id="tErrMsg">Error.</span></div>
+
+<script src="{{ url_for('static', filename='scripts.js') }}"></script>
+</body>
+</html>
